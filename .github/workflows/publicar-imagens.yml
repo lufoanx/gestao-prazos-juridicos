@@ -5,6 +5,7 @@
 #         disparado à mão (Actions → Publicar imagens → Run workflow), sempre a partir do main.
 # O quê:  ghcr.io/<dono>/prazoai-backend   (backend/Dockerfile, sem alterações)
 #         ghcr.io/<dono>/prazoai-frontend  (frontend/Dockerfile com NEXT_PUBLIC_PRAZOAI_MODE=integrated)
+#         ghcr.io/<dono>/prazoai-grafana   (observabilidade/grafana: painel "API PrazoAI", doc 32)
 # Tags:   o SHA completo do commit (imutável, usado na implantação) e "latest".
 #
 # Segurança: não há gatilho workflow_run nem checkout de código de outra execução — o checkout é o do
@@ -38,9 +39,12 @@ jobs:
         run: |
           owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           sha="$(git rev-parse HEAD)"
-          echo "backend=ghcr.io/${owner}/prazoai-backend" >> "$GITHUB_OUTPUT"
-          echo "frontend=ghcr.io/${owner}/prazoai-frontend" >> "$GITHUB_OUTPUT"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          {
+            echo "backend=ghcr.io/${owner}/prazoai-backend"
+            echo "frontend=ghcr.io/${owner}/prazoai-frontend"
+            echo "grafana=ghcr.io/${owner}/prazoai-grafana"
+            echo "sha=${sha}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Login no GHCR (token temporário desta execução)
         env:
@@ -63,6 +67,13 @@ jobs:
           docker push "${{ steps.nomes.outputs.frontend }}:${{ steps.nomes.outputs.sha }}"
           docker push "${{ steps.nomes.outputs.frontend }}:latest"
 
+      - name: Grafana (observabilidade) — build e push
+        run: |
+          docker build -t "${{ steps.nomes.outputs.grafana }}:${{ steps.nomes.outputs.sha }}" \
+                       -t "${{ steps.nomes.outputs.grafana }}:latest" observabilidade/grafana
+          docker push "${{ steps.nomes.outputs.grafana }}:${{ steps.nomes.outputs.sha }}"
+          docker push "${{ steps.nomes.outputs.grafana }}:latest"
+
       - name: Sair do GHCR
         if: always()
         run: docker logout ghcr.io
@@ -74,4 +85,5 @@ jobs:
             echo ""
             echo "- \`${{ steps.nomes.outputs.backend }}:${{ steps.nomes.outputs.sha }}\`"
             echo "- \`${{ steps.nomes.outputs.frontend }}:${{ steps.nomes.outputs.sha }}\`"
+            echo "- \`${{ steps.nomes.outputs.grafana }}:${{ steps.nomes.outputs.sha }}\`"
           } >> "$GITHUB_STEP_SUMMARY"

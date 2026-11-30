@@ -1,0 +1,13 @@
+# Painéis do PrazoAI vêm do repositório (só leitura na interface): o que está no Git é o que aparece.
+apiVersion: 1
+
+providers:
+  - name: PrazoAI
+    orgId: 1
+    folder: PrazoAI
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 300
+    options:
+      path: /var/lib/grafana/prazoai-dashboards

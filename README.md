@@ -84,7 +84,7 @@ Antes de receber dados reais de clientes: rotina de backup e restauração testa
 - [Frontend](frontend/README.md) e [backend](backend/README.md)
 - [Recuperação de senha: operação e demonstração local](docs/backend/22-operacao-recuperacao-senha.md)
 - [Ambientes pessoal e escritório](docs/backend/26-fluxos-pessoal-escritorio.md)
-- [Implantação: homologação e produção](docs/backend/27-implantacao-homologacao-producao.md) · [PDF das intimações](docs/backend/28-pdf-intimacoes.md) · [Implantação no Azure](docs/backend/29-implantacao-azure.md) · [Entrar com Google](docs/backend/30-login-google.md) · [Qualidade (SonarQube)](docs/backend/31-qualidade-sonar.md)
+- [Implantação: homologação e produção](docs/backend/27-implantacao-homologacao-producao.md) · [PDF das intimações](docs/backend/28-pdf-intimacoes.md) · [Implantação no Azure](docs/backend/29-implantacao-azure.md) · [Entrar com Google](docs/backend/30-login-google.md) · [Qualidade (SonarQube)](docs/backend/31-qualidade-sonar.md) · [Observabilidade (Grafana)](docs/backend/32-observabilidade-grafana.md)
 
 ## Autor
 

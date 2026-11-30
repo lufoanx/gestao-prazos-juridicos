@@ -1,0 +1,15 @@
+# Fonte de dados do Azure Monitor com a identidade gerenciada do contêiner (papel "Monitoring Reader"
+# no grupo de recursos do PrazoAI). Sem senha: o Azure entrega o token ao contêiner.
+apiVersion: 1
+
+datasources:
+  - name: Azure Monitor
+    uid: azure-monitor
+    type: grafana-azure-monitor-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      azureAuthType: msi
+      subscriptionId: ${AZURE_SUBSCRIPTION_ID}
+    version: 1
