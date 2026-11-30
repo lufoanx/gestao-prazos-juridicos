@@ -127,7 +127,7 @@ jobs:
           docker run -d --name pgtls -p 127.0.0.1:5433:5432 -v /tmp/pgtls:/tls:ro \
             -e POSTGRES_USER=prazoai -e POSTGRES_PASSWORD="$PGPASSWORD" -e POSTGRES_DB=prazoai_test_hosted \
             postgres:16 -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key
-          for i in $(seq 1 60); do docker exec pgtls pg_isready -U prazoai -d prazoai_test_hosted && break; sleep 1; done
+          for _ in $(seq 1 60); do docker exec pgtls pg_isready -U prazoai -d prazoai_test_hosted && break; sleep 1; done
       # Doc 28: Azure Blob LOCAL (Azurite, pacote oficial com versão FIXADA) só em 127.0.0.1. Sem conta real.
       # --skipApiVersionCheck: o SDK fixado usa uma versão de API mais nova que a do emulador.
       - name: Azure Blob local (Azurite 3.37.0 em 127.0.0.1)
@@ -135,7 +135,7 @@ jobs:
           npm install --ignore-scripts --no-save --no-audit --no-fund --prefix /tmp/azurite azurite@3.37.0
           nohup /tmp/azurite/node_modules/.bin/azurite-blob --blobHost 127.0.0.1 --blobPort 10000 \
             --location /tmp/azurite-data --skipApiVersionCheck --silent > /tmp/azurite.log 2>&1 &
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10000/devstoreaccount1?comp=list' || true)
             [ "$code" = "403" ] && echo "Azurite pronto" && break
             sleep 0.5
@@ -228,7 +228,7 @@ jobs:
         run: |
           test "$(docker run --rm prazoai-backend:ci id -u)" != "0"
           docker run -d --name api -p 127.0.0.1:18000:8000 -e ENVIRONMENT=development prazoai-backend:ci
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:18000/api/v1/health && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:18000/api/v1/health && break; sleep 1; done
           curl -sf http://127.0.0.1:18000/api/v1/health/ready
           docker rm -f api
           set +e
@@ -242,12 +242,37 @@ jobs:
         run: |
           test "$(docker run --rm prazoai-frontend:demo id -u)" != "0"
           docker run -d --name web -p 127.0.0.1:13000:3000 prazoai-frontend:demo
-          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:13000/ && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:13000/ && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13000/login)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13000/bff/health)" = "404"
           docker rm -f web
       - name: Build da imagem do frontend (integrado)
         run: docker build --build-arg NEXT_PUBLIC_PRAZOAI_MODE=integrated -t prazoai-frontend:integrated frontend
+      - name: Build da imagem do Grafana (observabilidade, doc 32)
+        run: docker build -t prazoai-grafana:ci observabilidade/grafana
+      - name: Imagem do Grafana — usuário, painel e fonte de dados provisionados, login exigido e configuração inválida recusada
+        run: |
+          test "$(docker run --rm --entrypoint id prazoai-grafana:ci -u)" != "0"
+          admin_secret="$(openssl rand -hex 16)"
+          docker run -d --name graf -p 127.0.0.1:13100:3000 \
+            -e AZURE_SUBSCRIPTION_ID=00000000-0000-4000-8000-000000000000 \
+            -e PRAZOAI_PG_SERVER=pg-ci -e GF_SECURITY_ADMIN_PASSWORD="$admin_secret" prazoai-grafana:ci
+          for _ in $(seq 1 90); do curl -sf http://127.0.0.1:13100/api/health >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:13100/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13100/api/dashboards/uid/prazoai-api)" = "401"
+          curl -sf -u "admin:$admin_secret" http://127.0.0.1:13100/api/dashboards/uid/prazoai-api > dash.json
+          jq -e '.dashboard.title == "API PrazoAI" and .meta.provisioned == true' dash.json
+          jq -e '[.dashboard.panels[] | select(.targets)] | length == 13' dash.json
+          jq -e '[.dashboard.panels[].targets[]?.azureMonitor.resources[0].resourceName] | unique == ["ca-prazoai-backend","ca-prazoai-frontend","pg-ci"]' dash.json
+          if grep -q '__[A-Z_]*__' dash.json; then echo "marcador não substituído no painel"; exit 1; fi
+          curl -sf -u "admin:$admin_secret" http://127.0.0.1:13100/api/datasources/uid/azure-monitor > ds.json
+          jq -e '.type == "grafana-azure-monitor-datasource" and .jsonData.azureAuthType == "msi" and .jsonData.subscriptionId == "00000000-0000-4000-8000-000000000000"' ds.json
+          docker rm -f graf
+          set +e
+          docker run --rm prazoai-grafana:ci > graf-invalido.log 2>&1; code=$?
+          set -e
+          test "$code" = "64"
+          grep -q "AZURE_SUBSCRIPTION_ID" graf-invalido.log
 
   # Etapa 6.1: integração REAL BFF ↔ FastAPI e E2E no navegador (Next em modo integrado).
   integration:
@@ -342,7 +367,7 @@ jobs:
           npm install --ignore-scripts --no-save --no-audit --no-fund --prefix /tmp/azurite azurite@3.37.0
           nohup /tmp/azurite/node_modules/.bin/azurite-blob --blobHost 127.0.0.1 --blobPort 10000 \
             --location /tmp/azurite-data --skipApiVersionCheck --silent > /tmp/azurite.log 2>&1 &
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             code=$(python -c "import urllib.request,urllib.error
           try: urllib.request.urlopen('http://127.0.0.1:10000/devstoreaccount1?comp=list', timeout=2)
           except urllib.error.HTTPError as e: print(e.code)
