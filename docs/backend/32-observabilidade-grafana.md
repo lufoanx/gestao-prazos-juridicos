@@ -40,7 +40,7 @@ Leitura rápida para a apresentação: **erros 5xx em zero**, **tempo médio bai
 
 | Arquivo | Papel |
 | --- | --- |
-| `observabilidade/grafana/Dockerfile` | imagem baseada em `grafana/grafana:13.2.1`, usuário não-root, configuração segura |
+| `observabilidade/grafana/Dockerfile` | imagem baseada em `grafana/grafana:13.2.1`, usuário não-root; configuração e painel pertencem ao root (o Grafana só lê) |
 | `observabilidade/grafana/entrypoint.sh` | confere assinatura e nomes dos recursos e monta o painel (configuração inválida: não sobe) |
 | `observabilidade/grafana/provisioning/datasources/azure-monitor.yaml` | Azure Monitor com identidade gerenciada (`azureAuthType: msi`) |
 | `observabilidade/grafana/provisioning/dashboards/prazoai.yaml` | pasta "PrazoAI", só leitura |

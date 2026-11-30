@@ -18,10 +18,12 @@ ENV GF_AZURE_MANAGED_IDENTITY_ENABLED=true \
     GF_PLUGINS_PREINSTALL_DISABLED=true \
     GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/prazoai-dashboards/prazoai-api.json
 
-COPY --chown=472:0 provisioning/datasources/azure-monitor.yaml /etc/grafana/provisioning/datasources/azure-monitor.yaml
-COPY --chown=472:0 provisioning/dashboards/prazoai.yaml /etc/grafana/provisioning/dashboards/prazoai.yaml
-COPY --chown=472:0 dashboards/prazoai-api.json /usr/share/prazoai/prazoai-api.json
-COPY --chown=472:0 entrypoint.sh /usr/share/prazoai/entrypoint.sh
+# Configuração, modelo do painel e script pertencem ao root: o Grafana (usuário 472) só LÊ e executa,
+# não consegue alterá-los. O painel final é gerado na inicialização em /var/lib/grafana (pasta do Grafana).
+COPY provisioning/datasources/azure-monitor.yaml /etc/grafana/provisioning/datasources/azure-monitor.yaml
+COPY provisioning/dashboards/prazoai.yaml /etc/grafana/provisioning/dashboards/prazoai.yaml
+COPY dashboards/prazoai-api.json /usr/share/prazoai/prazoai-api.json
+COPY entrypoint.sh /usr/share/prazoai/entrypoint.sh
 
 USER 472
 ENTRYPOINT ["/usr/share/prazoai/entrypoint.sh"]
