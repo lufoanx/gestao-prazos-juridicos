@@ -1,9 +1,9 @@
 "use client";
 // Casca do MODO INTEGRADO: proteção de rota no cliente (o servidor é a autoridade), seleção de
 // ambiente (contexto de navegação, nunca autorização) e módulos ainda não integrados identificados.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { useOrg } from "./OrgProvider";
 import { OFFICE_ENTRY_TEXT } from "@/lib/office-entry.mjs";
@@ -27,6 +27,9 @@ export function IntegratedShell({ children }: { children: ReactNode }) {
   const { state: org, controller: orgCtl } = useOrg();
   const router = useRouter();
   const pathname = usePathname();
+  // Menu lateral no celular (a barra lateral fica escondida em telas estreitas).
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
 
   useEffect(() => {
     if (state.status === "anonymous" || state.status === "expired") router.replace("/login");
@@ -55,11 +58,17 @@ export function IntegratedShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell">
-      <aside className="app-sidebar">
-        <div className="app-sidebar__brand">PrazoAI</div>
+      {menuOpen ? <div className="app-backdrop" aria-hidden onClick={() => setMenuOpen(false)} /> : null}
+      <aside className={`app-sidebar${menuOpen ? " is-open" : ""}`} id="menu-principal">
+        <div className="app-sidebar__brand">
+          PrazoAI
+          <button type="button" className="icon-btn app-sidebar__close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}>
+            <X size={20} aria-hidden />
+          </button>
+        </div>
         <nav className="app-nav" aria-label="Navegação principal">
           {NAV.filter((i) => !i.office || hasOffice).map((item) => (
-            <a key={item.href} href={item.href} className="app-nav__link"
+            <a key={item.href} href={item.href} className="app-nav__link" onClick={() => setMenuOpen(false)}
                aria-current={pathname === item.href || (["/app/prazos", "/app/intimacoes"].includes(item.href) && pathname.startsWith(`${item.href}/`)) ? "page" : undefined}>
               {item.label}{item.href === "/app/notificacoes" && org.status === "ready" ? <UnreadCount key={contentKey} /> : null}
               {!item.ready && <span className="text-muted"> · em integração</span>}
@@ -69,6 +78,10 @@ export function IntegratedShell({ children }: { children: ReactNode }) {
       </aside>
       <div className="app-main">
         <header className="app-header">
+          <button type="button" className="icon-btn app-header__menu" aria-label="Abrir menu"
+            aria-controls="menu-principal" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+            <Menu size={22} aria-hidden />
+          </button>
           <label className="text-muted" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             Ambiente
             <select className="select" aria-label="Ambiente" value={org.scope}
